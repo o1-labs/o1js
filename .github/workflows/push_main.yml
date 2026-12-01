@@ -126,7 +126,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    secrets: inherit
 
   Release-on-NPM:
     # Runs only when the version changed. Native must publish first because
@@ -137,6 +136,12 @@ jobs:
     if: needs.Check-Version-Change.outputs.changed == 'true'
     timeout-minutes: 180
     runs-on: ubuntu-latest
+    # Required reviewers and the allowed branches are set on the environment.
+    # npm trusted publishing accepts only OIDC tokens from this environment.
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - name: Restore repository
         uses: actions/cache@v4
@@ -157,14 +162,23 @@ jobs:
           npm ci
           npm run prepublish:full
 
+      # npm trusted publishing (OIDC) needs npm >= 11.5.1; Node 22 ships npm 10.
+      - name: Install npm with trusted publishing support
+        run: npm install -g npm@11.6.2
+
       - name: Publish to NPM if version has changed
         id: publish
-        uses: JS-DevTools/npm-publish@v3
-        with:
-          token: ${{ secrets.NPM_TOKEN }}
-          strategy: upgrade
         env:
-          INPUT_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.Check-Version-Change.outputs.version }}
+        run: |
+          set -euo pipefail
+          if npm view "o1js@$VERSION" >/dev/null 2>&1; then
+            echo "o1js@$VERSION already exists. Skipping publish."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            npm publish --provenance --access public --tag latest
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Configure Git
         run: |
@@ -172,10 +186,10 @@ jobs:
           git config --local user.name "GitHub Action"
 
       - name: Tag new version
-        if: ${{ steps.publish.outputs.type }} # https://github.com/JS-DevTools/npm-publish?tab=readme-ov-file#action-output
+        if: steps.publish.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASED_VERSION: ${{ steps.publish.outputs.version }}
+          RELEASED_VERSION: ${{ needs.Check-Version-Change.outputs.version }}
         run: |
           git tag $RELEASED_VERSION
           git push origin $RELEASED_VERSION
@@ -184,7 +198,7 @@ jobs:
         if: success()
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          tag: ${{ steps.publish.outputs.version }}
+          tag: ${{ needs.Check-Version-Change.outputs.version }}
           generateReleaseNotes: true
-          name: Release ${{ steps.publish.outputs.version }}
+          name: Release ${{ needs.Check-Version-Change.outputs.version }}
           skipIfReleaseExists: true
