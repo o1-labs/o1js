@@ -56,12 +56,14 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    secrets: inherit
 
   Release-on-NPM:
     needs: [Validate, Release-Native]
     timeout-minutes: 180
     runs-on: ubuntu-latest
+    # Required reviewers and the allowed branches are set on the environment.
+    # npm trusted publishing accepts only OIDC tokens from this environment.
+    environment: release
     permissions:
       contents: write
       id-token: write
@@ -100,10 +102,13 @@ jobs:
           npm ci
           npm run prepublish:full
 
+      # npm trusted publishing (OIDC) needs npm >= 11.5.1; Node 22 ships npm 10.
+      - name: Install npm with trusted publishing support
+        run: npm install -g npm@11.6.2
+
       - name: Publish o1js to npm
         id: publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TAG: ${{ inputs.npm-tag }}
           VERSION: ${{ needs.Validate.outputs.version }}
         run: |

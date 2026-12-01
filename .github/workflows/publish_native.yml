@@ -115,6 +115,9 @@ jobs:
     needs: build-native-packages
     if: ${{ inputs.publish != false }}
     runs-on: ubuntu-latest
+    # Required reviewers and the allowed branches are set on the environment.
+    # npm trusted publishing accepts only OIDC tokens from this environment.
+    environment: release
     permissions:
       contents: read
       id-token: write # required for npm trusted publishing (OIDC)
