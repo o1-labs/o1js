@@ -20,6 +20,11 @@ This project adheres to
 
 ### Fixed
 
+- Using `network.timestamp` in a proved method now emits a one-time compile-time
+  warning that points to `currentSlot.requireBetween(...)`. Timestamp
+  preconditions cannot be correct after the Mesa hardfork, which changed the
+  slot time; global slots since the original genesis remain the reliable way to
+  reason about time in a circuit. https://github.com/o1-labs/o1js/issues/2931
 - Nested `@method` calls now refresh the callee's `self` cache onto the
   witnessed account update. Using `callee.self` after `await callee.method()` no
   longer fails at prove time (the DEX `redeemLiquidity` / `swapX` crash).
