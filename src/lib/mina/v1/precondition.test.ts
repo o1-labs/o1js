@@ -16,6 +16,19 @@ class MyContract extends SmartContract {
   }
 }
 
+class TimestampContract extends SmartContract {
+  @method async checkTimestamp() {
+    let timestamp = this.network.timestamp.get();
+    this.network.timestamp.requireBetween(timestamp, timestamp);
+  }
+}
+
+class SlotContract extends SmartContract {
+  @method async checkSlot() {
+    this.currentSlot.requireBetween(UInt32.from(0), UInt32.from(1000));
+  }
+}
+
 let contractAccount: Mina.TestPublicKey;
 let contract: MyContract;
 let feePayer: Mina.TestPublicKey;
@@ -37,6 +50,22 @@ beforeAll(async () => {
 });
 
 describe('preconditions', () => {
+  it('warns at compile time when a method uses network.timestamp', async () => {
+    let warnings: unknown[][] = [];
+    let originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => warnings.push(args);
+    try {
+      await SlotContract.analyzeMethods();
+      expect(warnings).toHaveLength(0);
+
+      await TimestampContract.analyzeMethods();
+      expect(warnings).toHaveLength(1);
+      expect(String(warnings[0][0])).toContain('currentSlot');
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
   it('get without constraint should throw', async () => {
     for (let precondition of implemented) {
       await expect(
