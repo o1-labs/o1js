@@ -6,6 +6,7 @@ import {
   ZkappUri,
 } from '../../../bindings/mina-transaction/v1/transaction-leaves.js';
 import type { Types } from '../../../bindings/mina-transaction/v1/types.js';
+import { inCompileMode } from '../../provable/core/provable-context.js';
 import { TokenSymbol, emptyReceiptChainHash } from '../../provable/crypto/poseidon.js';
 import { PublicKey } from '../../provable/crypto/signature.js';
 import { withMessage } from '../../provable/field.js';
@@ -149,20 +150,35 @@ function preconditions(accountUpdate: AccountUpdate, isSelf: boolean) {
 // note: please keep the two precondition implementations separate
 // so we can add customized fields easily
 
+let warnedAboutTimestampPrecondition = false;
+
+function warnTimestampPrecondition() {
+  if (warnedAboutTimestampPrecondition || !inCompileMode()) return;
+  warnedAboutTimestampPrecondition = true;
+  console.warn(
+    `WARNING: the network.timestamp precondition cannot be correct after the Mesa hardfork, ` +
+      `which changed the slot time. ` +
+      `Use this.currentSlot.requireBetween(...) instead, which checks global slots since the network's original genesis.`
+  );
+}
+
 function Network(accountUpdate: AccountUpdate): Network {
   let layout = jsLayout.AccountUpdate.entries.body.entries.preconditions.entries.network;
   let context = getPreconditionContextExn(accountUpdate);
   let network: RawNetwork = preconditionClass(layout as Layout, 'network', accountUpdate, context);
   let timestamp = {
     get() {
+      warnTimestampPrecondition();
       let slot = network.globalSlotSinceGenesis.get();
       return globalSlotToTimestamp(slot);
     },
     getAndRequireEquals() {
+      warnTimestampPrecondition();
       let slot = network.globalSlotSinceGenesis.getAndRequireEquals();
       return globalSlotToTimestamp(slot);
     },
     requireEquals(value: UInt64) {
+      warnTimestampPrecondition();
       let { genesisTimestamp, slotTime } = Mina.getNetworkConstants();
       let slot = timestampToGlobalSlot(
         value,
@@ -172,6 +188,7 @@ function Network(accountUpdate: AccountUpdate): Network {
       return network.globalSlotSinceGenesis.requireEquals(slot);
     },
     requireEqualsIf(condition: Bool, value: UInt64) {
+      warnTimestampPrecondition();
       let { genesisTimestamp, slotTime } = Mina.getNetworkConstants();
       let slot = timestampToGlobalSlot(
         value,
@@ -181,6 +198,7 @@ function Network(accountUpdate: AccountUpdate): Network {
       return network.globalSlotSinceGenesis.requireEqualsIf(condition, slot);
     },
     requireBetween(lower: UInt64, upper: UInt64) {
+      warnTimestampPrecondition();
       let [slotLower, slotUpper] = timestampToGlobalSlotRange(lower, upper);
       return network.globalSlotSinceGenesis.requireBetween(slotLower, slotUpper);
     },
@@ -585,6 +603,14 @@ const preconditionContexts = new WeakMap<AccountUpdate, PreconditionContext>();
 type NetworkValue = PreconditionBaseTypes<NetworkPrecondition>;
 type RawNetwork = PreconditionClassType<NetworkPrecondition>;
 type Network = RawNetwork & {
+  /**
+   * The network timestamp, derived from the global slot since genesis.
+   *
+   * Note: timestamp preconditions cannot be correct after the Mesa hardfork, which changed the
+   * slot time, so the timestamp is no longer a linear function of the global slot.
+   * Prefer `currentSlot.requireBetween(...)` instead, which works with global slots since the
+   * network's original genesis.
+   */
   timestamp: PreconditionSubclassRangeType<UInt64>;
 };
 

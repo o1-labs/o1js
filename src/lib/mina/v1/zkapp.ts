@@ -929,7 +929,10 @@ super.init();
   /**
    * Current global slot on the network. This is the slot at which this transaction is included in a block. Since we cannot know this value
    * at the time of transaction construction, this only has the `assertBetween()` method but no `get()` (impossible to implement)
-   * or `assertEquals()` (confusing, because the developer can't know the exact slot at which this will be included either)
+   * or `assertEquals()` (confusing, because the developer can't know the exact slot at which this will be included either).
+   *
+   * The slot counts from the network's original genesis, so it stays correct even if a hardfork changes the slot time.
+   * For this reason, prefer `currentSlot` over `network.timestamp` when a method needs to reason about time.
    */
   get currentSlot() {
     return this.self.currentSlot;
