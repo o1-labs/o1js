@@ -26,6 +26,7 @@ This project adheres to
   **Verification keys change for callers that use `callee.self` after a nested
   call; those contracts must be recompiled.**
   https://github.com/o1-labs/o1js/issues/2920
+- Reject Base64 inputs with padding characters before the end of the string.
 
 ## [3.1.1](https://github.com/o1-labs/o1js/compare/3.1.0...3.1.1) - 2026-10-23
 
