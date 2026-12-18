@@ -72,6 +72,21 @@ This project adheres to
   returns an `OptionalAccountUpdate` (previously `AccountUpdate`). Access the
   underlying update via `.value`. Added the `OptionalAccountUpdate` export.
 
+### Removed
+
+- Removed `AccountUpdate.isDummy()`. For an update from
+  `AccountUpdate.createIf()`, use the `isSome` flag of the returned
+  `OptionalAccountUpdate` to tell whether it takes effect. To check the public
+  key itself, use `accountUpdate.body.publicKey.isEmpty()`; an account update
+  with `PublicKey.empty()` as its public key is no longer dropped as a dummy.
+  https://github.com/o1-labs/o1js/commit/597fb317
+- Removed the `skipCheck` option (the third parameter) of
+  `AccountUpdate.witness()`. Witnessed account updates are now always fully
+  checked with `AccountUpdate.check()`, and there is no replacement: remove the
+  third argument. In JavaScript the option is silently ignored, so circuits that
+  passed `skipCheck: true` get additional constraints and their verification
+  keys change; recompile them. https://github.com/o1-labs/o1js/commit/d18bba6d
+
 ## [3.0.0](https://github.com/o1-labs/o1js/compare/ff6c201b...3.0.0) - 2026-08-18
 
 This is the **o1js 3.0.0** release, targeting the **Mesa** hard fork of the Mina
